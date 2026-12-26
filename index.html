@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gilead Eatery</title>
+<meta name="description" content="Order food from Gilead Eatery for delivery or pickup.">
+<meta name="theme-color" content="#101B2D">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--navy:#101B2D;--teal:#0F766E;--orange:#FF8A3D;--bg:#F4F7FA;--card:#fff;--text:#172033;--muted:#5d677a;--line:#dde3ec}
+@media(prefers-color-scheme:dark){:root{--bg:#0b111d;--card:#141f33;--text:#eef2f8;--muted:#a5b0c4;--line:#26344f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+header{background:var(--navy);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;position:sticky;top:0;z-index:5}
+.wrap{max-width:1100px;margin:0 auto}
+header .wrap{display:flex;align-items:center;gap:12px}
+header b{font-size:19px;margin-right:auto}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit;transition:transform .1s}
+button:active{transform:scale(.96)}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+main{padding:16px}
+.hero{background:linear-gradient(135deg,var(--navy),var(--teal));color:#fff;border-radius:18px;padding:24px 20px}
+.hero h1{margin:0 0 4px;font-size:clamp(26px,6vw,44px)}.hero p{margin:0;opacity:.9}
+.warn{border:2px solid var(--orange);border-radius:12px;padding:10px 14px;margin-top:12px}
+input,textarea,select{font:inherit;width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+#search{margin-top:14px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:8px 16px;white-space:nowrap}
+.chip.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;gap:14px;align-items:center;min-width:0}
+.pic{width:72px;height:72px;border-radius:12px;background:var(--bg);display:grid;place-items:center;font-size:36px;flex:none;object-fit:cover}
+.card div{flex:1;min-width:0}.card h3{margin:0;font-size:16px}.card p{margin:2px 0 6px;color:var(--muted);font-size:14px}
+.btn{background:var(--teal);color:#fff;border-radius:12px;padding:11px 18px;font-weight:600}
+.btn.full{width:100%;margin-top:14px;padding:15px}.btn:disabled{opacity:.5}
+.ghost{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px}
+.qty{display:flex;align-items:center;gap:10px}.qty button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line)}
+.sheet{max-width:620px;margin:0 auto}
+.line{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+label{display:block;margin-top:12px;font-size:14px;color:var(--muted)}label input,label select,label textarea{margin-top:4px;color:var(--text)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:8px 0 calc(8px + env(safe-area-inset-bottom));z-index:6}
+nav a{flex:1;text-align:center;text-decoration:none;color:var(--muted);font-size:13px}nav a span{display:block;font-size:20px}nav a.on{color:var(--teal);font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.order{display:block;margin-bottom:12px}.status{display:inline-block;background:var(--teal);color:#fff;border-radius:99px;padding:2px 12px;font-size:13px}
+.status.Cancelled{background:#b42318}.steps{display:flex;gap:4px;margin:10px 0}.steps i{flex:1;height:6px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--teal)}
+a.link{color:var(--teal)}
+.badge{background:var(--orange);color:#101B2D;border-radius:99px;padding:0 7px;font-size:12px;font-weight:700}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;max-width:90%;z-index:9}
+</style></head><body>
+<header><div class="wrap"><button id="back" aria-label="Go back" hidden>‹ Back</button><b id="brand"></b></div></header>
+<main class="wrap" id="view"></main>
+<nav id="nav" aria-label="Main"></nav>
+<div id="toast" role="status" hidden></div>
+<script src="config.js"></script>
+<script>
+const C=window.CONFIG,$=s=>document.querySelector(s),live=!!(C.supabaseUrl&&C.supabaseKey);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const money=n=>new Intl.NumberFormat(C.locale,{style:"currency",currency:C.currency,minimumFractionDigits:0}).format(n);
+const SAMPLE=[["Rice","Jollof rice and chicken","Smoky party jollof with grilled chicken",3500,"🍛"],["Rice","Fried rice and turkey","Vegetable fried rice with fried turkey",4500,"🍚"],["Swallow","Pounded yam and egusi","Egusi soup with assorted meat",4000,"🍲"],["Grills","Beef suya","Spiced grilled beef with onions",2500,"🍢"],["Drinks","Zobo","Chilled hibiscus drink",700,"🧃"]].map(([cat,name,descr,price,emoji],i)=>({id:"s"+i,cat,name,descr,price,emoji,available:true}));
+let data=load("ge-data",null)??{menu:live?[]:SAMPLE,areas:[],shop:{address:"",phone:"",hours:"",open:false}};
+let cart=load("ge-cart",{}),me=load("ge-me",{mode:"Delivery",payment:"Cash"}),cat="All",query="",depth=0,orders=[],staffOrders=[],problem="",sending=false,newest=0;
+
+// ---- server ----
+async function auth(path,body){
+ const r=await fetch(C.supabaseUrl+"/auth/v1/"+path,{method:"POST",headers:{apikey:C.supabaseKey,"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok||!j.access_token){const e=Error(j.msg||j.error_description||"Could not sign in.");e.status=r.status;throw e}
+ return {token:j.access_token,refresh:j.refresh_token,until:Date.now()+(j.expires_in-60)*1000,id:j.user.id};
+}
+const pending={};
+function session(who){ // who: "guest" (customer, no password) or "staff"
+ return pending[who]??=(async()=>{
+  let s=load("ge-"+who,null);
+  if(s&&s.until>Date.now())return s;
+  if(s){try{s=await auth("token?grant_type=refresh_token",{refresh_token:s.refresh})}catch(e){if(e.status!==400&&e.status!==401)throw e;s=null}}
+  if(!s){if(who==="staff"){localStorage.removeItem("ge-staff");throw Error("Please sign in again.")}s=await auth("signup",{data:{}})}
+  save("ge-"+who,s);return s;
+ })().finally(()=>delete pending[who]);
+}
+async function api(path,{method="GET",body,who}={}){
+ const token=who?(await session(who)).token:null;
+ const r=await fetch(C.supabaseUrl+"/rest/v1/"+path,{method,headers:{apikey:C.supabaseKey,"Content-Type":"application/json",Prefer:"return=representation",...(token&&{Authorization:"Bearer "+token})},body:body&&JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+ const j=await r.json().catch(()=>null);
+ if(!r.ok)throw Error(j?.message||"Something went wrong. Please try again.");
+ if(method!=="GET"&&Array.isArray(j)&&!j.length)throw Error("Not saved. Your account may not have staff access.");
+ return j;
+}
+async function refresh(){
+ if(!live)return;
+ const r=route();
+ try{
+  const [menu,areas,shop]=await Promise.all([api("menu?order=cat,name"),api("areas?order=name"),api("shop")]);
+  data={menu,areas,shop:shop[0]};save("ge-data",data);
+  for(const id in cart)if(!dish(id))delete cart[id];
+  if(r==="orders"&&load("ge-guest",null))orders=await api("orders?order=id.desc&limit=20&user_id=eq."+(await session("guest")).id,{who:"guest"});
+  if(r==="staff"&&load("ge-staff",null)){
+   staffOrders=await api("orders?order=id.desc&limit=60",{who:"staff"});
+   const top=staffOrders[0]?.id??0;if(newest&&top>newest){toast("New order received");beep()}newest=top;
+  }
+  problem="";
+ }catch(e){problem=e.name==="TypeError"||e.name==="TimeoutError"?"No connection. Check your internet.":e.message}
+ // Do not redraw while someone is typing.
+ if(!document.activeElement?.matches("input,textarea,select"))render();
+}
+function beep(){try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=880;o.start();o.stop(a.currentTime+.4)}catch{}}
+
+// ---- cart ----
+const dish=id=>data.menu.find(d=>d.id===id&&d.available);
+for(const id in cart)if(!dish(id))delete cart[id];
+const count=()=>Object.values(cart).reduce((a,b)=>a+b,0);
+const subtotal=()=>Object.entries(cart).reduce((a,[id,n])=>a+dish(id).price*n,0);
+const area=()=>data.areas.find(a=>a.id===me.area)??data.areas[0];
+const fee=()=>me.mode==="Delivery"?+(area()?.fee??0):0;
+function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3500)}
+function add(id,n){cart[id]=Math.min(50,(cart[id]||0)+n);if(cart[id]<=0)delete cart[id];save("ge-cart",cart);render()}
+const qty=id=>cart[id]?`<span class="qty"><button data-add="${id}" data-n="-1" aria-label="Remove one">−</button><b>${cart[id]}</b><button data-add="${id}" data-n="1" aria-label="Add one">+</button></span>`:`<button class="ghost" data-add="${id}" data-n="1">Add</button>`;
+function dishes(){
+ return data.menu.filter(d=>(cat==="All"||d.cat===cat)&&(d.name+d.descr+d.cat).toLowerCase().includes(query.toLowerCase()))
+  .map(d=>`<article class="card"><span class="pic" aria-hidden="true">${esc(d.emoji)}</span><div><h3>${esc(d.name)}</h3><p>${esc(d.descr)}</p><b>${money(d.price)}</b></div>${d.available?qty(d.id):"<small>Sold out</small>"}</article>`).join("")||"<p>No dishes to show yet.</p>";
+}
+const field=(k,label,type="text",extra="")=>`<label>${label}<input data-me="${k}" type="${type}" value="${esc(me[k])}" ${extra}></label>`;
+const pick=(k,label,list)=>`<label>${label}<select data-me="${k}">${list.map(([v,t])=>`<option value="${esc(v)}"${me[k]===v?" selected":""}>${esc(t)}</option>`).join("")}</select></label>`;
+const lines=o=>o.items.map(i=>`${i.qty} × ${esc(i.name)}`).join(", ");
+const flow=m=>["Received","Preparing",m==="Pickup"?"Ready":"On the way","Completed"];
+const card=(o,extra)=>`<article class="card order"><b>Order #${o.id}</b> <span class="status ${o.status.replace(/ /g,"")}">${o.status}</span><p>${lines(o)}</p><b>${money(o.total)}</b> · ${o.mode} · ${o.payment}${extra}</article>`;
+
+// ---- staff screens ----
+const input=(name,label,value="",type="text",extra="required")=>`<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
+const dishForm=d=>`<form class="card order" data-form="dish" data-id="${d?.id??""}">${input("name","Dish name",d?.name)}${input("cat","Category",d?.cat)}${input("descr","Description",d?.descr,"text","")}${input("price","Price",d?.price,"number",'required min="0" step="any"')}${input("emoji","Picture (emoji)",d?.emoji??"🍽️")}
+ <div class="row"><button class="btn">${d?"Save":"Add dish"}</button>${d?`<button type="button" class="ghost" data-toggle="${d.id}">${d.available?"Mark sold out":"Mark available"}</button><button type="button" class="ghost" data-del="menu:${d.id}">Delete</button>`:""}</div></form>`;
+function staff(){
+ if(!live)return '<div class="sheet"><h2>Staff</h2><p>Connect the database first (see README).</p></div>';
+ if(!load("ge-staff",null))return `<div class="sheet"><h2>Staff sign in</h2><form data-form="login">${input("email","Email","","email")}${input("password","Password","","password")}<button class="btn full">Sign in</button></form></div>`;
+ const s=data.shop,tab=me.tab||"orders";
+ const body={
+  orders:()=>staffOrders.map(o=>{const next=flow(o.mode)[flow(o.mode).indexOf(o.status)+1];return card(o,`<p>${esc(o.name)} · <a class="link" href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>${esc([o.address,o.area].filter(Boolean).join(", "))}${o.note?`<br>Note: ${esc(o.note)}`:""}</p>${next&&o.status!=="Cancelled"?`<div class="row"><button class="btn" data-status="${o.id}:${next}">Mark ${next}</button><button class="ghost" data-status="${o.id}:Cancelled">Cancel</button></div>`:""}`)}).join("")||"<p>No orders yet.</p>",
+  menu:()=>`<h3>Add a dish</h3>${dishForm()}<h3>Your dishes</h3>${data.menu.map(dishForm).join("")}`,
+  areas:()=>`<form class="card order" data-form="area">${input("name","Area name")}${input("fee","Delivery fee","","number",'required min="0"')}<button class="btn">Add area</button></form>${data.areas.map(a=>`<div class="line"><span>${esc(a.name)} · ${money(a.fee)}</span><button class="ghost" data-del="areas:${a.id}">Delete</button></div>`).join("")}`,
+  shop:()=>`<form data-form="shop">${input("address","Address",s.address)}${input("phone","Phone",s.phone,"tel")}${input("hours","Opening hours",s.hours)}<label>Accepting orders<select name="open"><option value="false">No, closed</option><option value="true"${s.open?" selected":""}>Yes, open</option></select></label><button class="btn full">Save</button></form>`
+ };
+ return `<div class="sheet"><h2>Staff</h2><div class="chips">${["orders","menu","areas","shop"].map(t=>`<button class="chip${t===tab?" on":""}" data-tab="${t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join("")}<button class="chip" data-out>Sign out</button></div>${body[tab]()}</div>`;
+}
+
+// ---- customer screens ----
+const banner=()=>!live?'<div class="warn">Sample menu. Ordering is not connected yet.</div>':problem?`<div class="warn">${esc(problem)}</div>`:!data.shop.open?'<div class="warn">We are closed for orders right now.</div>':"";
+const VIEWS={
+ menu:()=>`<section class="hero"><h1>Good food, delivered.</h1><p>${esc(data.shop.hours||"Order for delivery or pickup")}</p></section>${banner()}
+  <input id="search" type="search" placeholder="Search dishes" aria-label="Search dishes" value="${esc(query)}">
+  <div class="chips">${["All",...new Set(data.menu.map(d=>d.cat))].map(c=>`<button class="chip${c===cat?" on":""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div><div class="grid" id="dishes">${dishes()}</div>`,
+ cart:()=>!count()?'<div class="sheet"><h2>Your cart is empty</h2><a class="link" href="#menu">See the menu</a></div>':`<div class="sheet"><h2>Checkout</h2>${banner()}${Object.keys(cart).map(id=>`<div class="line"><span>${esc(dish(id).name)}<br><small>${money(dish(id).price*cart[id])}</small></span>${qty(id)}</div>`).join("")}
+  <form data-form="order">${pick("mode","How would you like it?",[["Delivery","Delivery"],["Pickup","Pickup"]])}${field("name","Your name","text",'required maxlength="80" autocomplete="name"')}${field("phone","Phone number","tel",'required autocomplete="tel" pattern="[0-9+ ()\\-]{7,20}"')}
+  ${me.mode==="Delivery"?pick("area","Delivery area",data.areas.map(a=>[a.id,`${a.name} — ${money(a.fee)}`]))+field("address","Delivery address","text",'required minlength="3" autocomplete="street-address"'):`<p>Pick up at: ${esc(data.shop.address||"our shop")}</p>`}
+  ${pick("payment","Payment",[["Cash","Cash on delivery or pickup"],["Bank transfer","Bank transfer"]])}${field("note","Note for the kitchen (optional)")}
+  <div class="line"><span>Subtotal</span><span>${money(subtotal())}</span></div><div class="line"><span>Delivery fee</span><span>${money(fee())}</span></div><div class="line"><b>Total</b><b>${money(subtotal()+fee())}</b></div>
+  <button class="btn full"${sending?" disabled":""}>${sending?"Placing order…":"Place order"}</button></form></div>`,
+ orders:()=>`<div class="sheet"><h2>Your orders</h2>${problem?`<div class="warn">${esc(problem)}</div>`:""}${orders.map(o=>card(o,o.status==="Cancelled"?"":`<div class="steps">${flow(o.mode).map((_,i)=>`<i class="${i<=flow(o.mode).indexOf(o.status)?"on":""}"></i>`).join("")}</div>`)).join("")||"<p>Your orders and their progress will appear here.</p>"}</div>`,
+ help:()=>`<div class="sheet"><h2>Help</h2><p>${esc(data.shop.address)}<br>${esc(data.shop.hours)}</p>${data.shop.phone?`<a class="btn" href="tel:${esc(data.shop.phone)}">Call us</a>`:""}<h3>Privacy</h3><p>Your name, phone number and address are sent to Gilead Eatery so we can deliver your order.</p><p><a class="link" href="#staff">Staff sign in</a></p></div>`,
+ staff
+};
+const route=()=>VIEWS[location.hash.slice(1)]?location.hash.slice(1):"menu";
+function render(){
+ const r=route(),y=scrollY;$("#view").innerHTML=VIEWS[r]();$("#back").hidden=r==="menu";$("#brand").textContent="Gilead Eatery";
+ $("#nav").innerHTML=[["menu","🍽️","Menu"],["cart","🛒","Cart"],["orders","🧾","Orders"],["help","💬","Help"]].map(([v,i,t])=>`<a href="#${v}" class="${v===r?"on":""}"><span aria-hidden="true">${i}</span>${t}${v==="cart"&&count()?` <b class="badge">${count()}</b>`:""}</a>`).join("");
+ scrollTo(0,y);
+}
+addEventListener("hashchange",()=>{depth++;render();scrollTo(0,0);refresh()});
+$("#back").onclick=()=>{if(depth>0){depth-=2;history.back()}else location.hash="menu"};
+async function run(job,done){try{await job();if(done)toast(done);await refresh();render()}catch(e){toast(e.name==="TypeError"||e.name==="TimeoutError"?"No connection. Check your internet.":e.message)}}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.add)add(d.add,+d.n);
+ else if(d.cat){cat=d.cat;render()}
+ else if(d.tab){me.tab=d.tab;render()}
+ else if("out" in d){localStorage.removeItem("ge-staff");staffOrders=[];newest=0;render()}
+ else if(d.status){const[id,status]=d.status.split(":");if(status!=="Cancelled"||confirm("Cancel this order?"))run(()=>api("orders?id=eq."+id,{method:"PATCH",body:{status},who:"staff"}),"Order updated")}
+ else if(d.toggle){const x=data.menu.find(m=>m.id===d.toggle);run(()=>api("menu?id=eq."+x.id,{method:"PATCH",body:{available:!x.available},who:"staff"}),"Saved")}
+ else if(d.del){const[table,id]=d.del.split(":");if(confirm("Delete this?"))run(()=>api(table+"?id=eq."+id,{method:"DELETE",who:"staff"}),"Deleted")}
+});
+document.addEventListener("input",e=>{const t=e.target;
+ if(t.id==="search"){query=t.value;$("#dishes").innerHTML=dishes()}
+ else if(t.dataset.me){me[t.dataset.me]=t.value;save("ge-me",me);if(t.tagName==="SELECT"&&["mode","area"].includes(t.dataset.me))render()}
+});
+document.addEventListener("submit",async e=>{e.preventDefault();
+ const f=e.target,kind=f.dataset.form,v=Object.fromEntries(new FormData(f));
+ if(kind==="login")return run(async()=>{const s=await auth("token?grant_type=password",v);save("ge-staff",s)},"Signed in");
+ if(kind==="dish")return run(()=>api("menu"+(f.dataset.id?"?id=eq."+f.dataset.id:""),{method:f.dataset.id?"PATCH":"POST",body:v,who:"staff"}),"Saved");
+ if(kind==="area")return run(()=>api("areas",{method:"POST",body:v,who:"staff"}),"Area added");
+ if(kind==="shop")return run(()=>api("shop?id=eq.1",{method:"PATCH",body:{...v,open:v.open==="true"},who:"staff"}),"Saved");
+ if(!live)return toast("Ordering is not connected yet.");
+ if(sending)return;sending=true;render();
+ try{
+  const id=await api("rpc/place_order",{method:"POST",who:"guest",body:{cart,mode:me.mode,name:me.name,phone:me.phone,area_id:me.mode==="Delivery"?area()?.id??null:null,address:me.address??"",payment:me.payment||"Cash",note:me.note??""}});
+  cart={};save("ge-cart",cart);location.hash="orders";toast(`Order #${id} placed`);
+ }catch(x){toast(x.name==="TypeError"||x.name==="TimeoutError"?"Connection problem. Check Orders before trying again.":x.message)}
+ sending=false;render();refresh();
+});
+render();refresh();
+setInterval(()=>{if(!document.hidden&&["orders","staff"].includes(route()))refresh()},10000);
+if("serviceWorker"in navigator&&location.protocol==="https:"&&location.hostname!=="app.gilead.local")navigator.serviceWorker.register("sw.js");
+</script></body></html>
